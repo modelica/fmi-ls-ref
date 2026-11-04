@@ -24,7 +24,7 @@
 		<Label name="variant:highend" description="High-end variant parameters"/>
 	</Related>
 	<Related type="application/x-ssp-parameter-set" source="dynamic-params.ssv" role="parameter" description="Dynamic Model Parameters"/>
-	<Related type="application/x-ma-ls-experiments" source="smoke-tests.exp" role="experiment" description="Smoke Tests of FMU">
+	<Related type="application/x-ma-hs-experiments" source="smoke-tests.exp" role="experiment" description="Smoke Tests of FMU">
 		<Label name="simulation-type:SIL" description="Applicable for Software-in-the-Loop simulation"/>
 		<Label name="os:Win64" description="Applicable for Windows 64-bit target"/>
 	</Related>
