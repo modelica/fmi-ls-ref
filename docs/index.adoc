@@ -65,6 +65,7 @@ This supports the following use cases, among others:
 * Inclusion of requirements, specifications, model sources, and other related files that are helpful in understanding and correctly using the FMU in a recognizable way.
 * The ability to provide multiple parameter sets with an FMU as part of the FMU archive.
 * Inclusion of additional experiments that provide sufficient information to enable smoke test validation of an FMU in a new simulation environment.
+* Detection of changes to the files of an FMU by checksums, and digital signatures that record who vouches for which files.
 
 === Layered Standard Manifest File
 
@@ -101,12 +102,20 @@ Beside these attributes the root element `fmiReferences` contains the following 
 |====
 |Element |Description
 
+|`<Core>`
+|Each element describes one file or directory of the FMU that is defined by the FMI standard itself, see <<checksums>>.
+
 |`<Related>`
 |Each element describes one additional related file present in the FMU archive.
 
 |`<Annotations>`
 |Optional annotations as defined in the FMI standard.
+
+|`<Signature>`
+|Each element contains or references one digital signature, see <<signatures>>.
 |====
+
+The elements have to appear in this order.
 
 An example of a manifest file for this layered standard is shown below:
 
@@ -149,6 +158,9 @@ No base requirements on supported URI schemes are given in this layered standard
 
 |`description`
 |Brief description of the related file that is suitable for display to users.
+
+|`id`, `checksum`, `checksumType`, `checksumCanonicalization`, `strict`
+|Optional attributes for checksums and signatures, as defined in <<checksums>>.
 |====
 
 The `role` attribute is used to indicate the purpose of the related file.
@@ -214,7 +226,8 @@ Only the following sub-roles are defined: `smoke-test`, `validation`, and `uncer
 | Configuration file, e.g., a configuration file that describes the configuration of a simulation environment or other related software system.
 
 |`signature`
-| Signature file, e.g., a digital signature file that can be used to verify the authenticity of the FMU, related files, or any part thereof. Note that this layered standard does not mandate any specific signature format or method, nor what exactly is signed.
+| Signature file, e.g., a digital signature file that can be used to verify the authenticity of the FMU, related files, or any part thereof. Note that this layered standard does not mandate any specific signature format or method for such files, nor what exactly is signed.
+Signatures over the entries of the layered standard manifest file itself are not related files; they are given in `<Signature>` elements, see <<signatures>>.
 
 |`serialized-state`
 | Serialized state file, e.g., a file that contains a serialized state of the FMU, suitable for restoring the FMU to this state using the FMI functions for state serialization and deserialization and state setting.
@@ -266,6 +279,308 @@ The `<Label>` element contains the following attributes:
 |Brief description of the label that is suitable for display to users.
 |====
 
+
+=== Integrity: Checksums and Signatures
+
+The content of an FMU changes over its life cycle: parameter sets are added, documentation is updated, related files are replaced.
+This layered standard therefore provides optional means to detect such changes and to record who vouches for which content:
+
+* a checksum for every file or directory described in the layered standard manifest file,
+* `<Core>` elements, which make the files defined by the FMI standard itself part of that description,
+* `<Signature>` elements, which contain digital signatures over selected `<Core>`, `<Related>` and `<Signature>` elements.
+
+All of this is optional.
+Requirements of a specific use case, for example that every file carries a checksum or that every entry is signed, are not expressed in the manifest file.
+They belong in a profile that is enforced by the checking tool of that use case.
+
+This layered standard defines the data only.
+How trust in a signer is established (certificate authorities, trust lists, timestamp authorities) is outside its scope; <<trust-recommendations>> gives non-normative recommendations.
+
+NOTE: The types for checksums and signatures are defined in the separate schema file `fmi3LayeredStandardIntegrity.xsd`, which does not depend on any FMI schema, so that other specifications can reuse it.
+Rules that XML Schema 1.0 cannot express are given as Schematron rules in `fmi-ls-ref-integrity.sch`.
+
+==== Core Files
+
+A `<Core>` element describes a file or directory of the FMU that is defined by the FMI standard itself, for example `modelDescription.xml` or the `binaries` directory.
+It exists so that these files can carry checksums and be covered by signatures in the same way as related files, while staying distinguishable from them.
+
+.Core Attributes.
+[[table-schema-fmi-ls-ref-core-attributes]]
+[cols="1,2"]
+|====
+|Attribute |Description
+
+|`source`
+|Relative URI of the file or directory, resolved against the location of the layered standard manifest file, for example `../../modelDescription.xml`.
+A directory MUST be given with a trailing slash, for example `../../binaries/`.
+
+|`description`
+|Brief description that is suitable for display to users.
+
+|`id`, `checksum`, `checksumType`, `checksumCanonicalization`
+|As defined in <<checksums>>.
+
+|`strict`
+|As defined in <<checksums>>. The default is `true`.
+|====
+
+The layered standard manifest file itself MUST NOT be described by a `<Core>` or `<Related>` element.
+
+==== Checksums [[checksums]]
+
+`<Core>` and `<Related>` elements can carry the following attributes:
+
+.Checksum Attributes.
+[[table-schema-fmi-ls-ref-checksum-attributes]]
+[cols="1,2"]
+|====
+|Attribute |Description
+
+|`id`
+|File-wide unique identifier of the element. It is needed for an element that is covered by a signature.
+
+|`checksum`
+|Hex-encoded digest of the resource referenced by `source`. Upper and lower case hex digits are equivalent.
+
+|`checksumType`
+|Algorithm of the digest.
+MUST be one of `SHA3-256`, `SHA3-384`, `SHA3-512` (as specified in <<FIPS202>>) or `SHA-256`, `SHA-384`, `SHA-512` (as specified in <<FIPS180>>).
+There is no default: this attribute MUST be present if and only if `checksum` is present.
+
+|`checksumCanonicalization`
+|Canonicalization that is applied to the content of a file before the digest is calculated: `none` or `xml-c14n11`.
+If the attribute is missing, no canonicalization is applied.
+It MUST NOT be present without `checksum`.
+
+|`strict`
+|Specifies how a mismatch between `checksum` and the resource is to be treated, see below.
+The default is `true` for `<Core>` and `false` for `<Related>`.
+|====
+
+The digest is calculated as follows:
+
+File without canonicalization::
+The digest of the octets of the file as stored in the FMU archive, i.e. of the uncompressed content of the archive entry.
+
+File with `xml-c14n11`::
+The file MUST be a well-formed XML document.
+The digest is calculated over the octets of its canonical form according to <<C14N11>>, applied to the complete document with comments omitted.
+A processor MUST NOT retrieve external entities or an external DTD subset for this purpose.
++
+NOTE: With this canonicalization the checksum of an XML file is not affected by changes of line endings, character encoding, the XML declaration, attribute order, the quoting of attributes or comments.
+Changes of white space in element content do affect it.
+
+Directory::
+The tree digest defined in <<tree-digest>>.
+`checksumCanonicalization` MUST NOT be `xml-c14n11` for a directory.
+
+Absolute URI::
+If `source` is not a relative URI, the checksum refers to the octets obtained by retrieving the resource.
+An importer is not required to retrieve it.
+
+A mismatch between the `checksum` attribute and the digest of the resource means that the resource was changed after the checksum was recorded, or that it is not the resource that was meant.
+A missing resource is treated like a mismatch.
+If `strict` is `true`, an importer that checks checksums MUST treat a mismatch as an error and SHOULD NOT use the resource.
+If `strict` is `false`, the resource is expected to change over the life cycle of the FMU: an importer that checks checksums SHOULD inform the user about the mismatch and MAY use the resource.
+
+NOTE: The defaults reflect that changing a binary or the model description changes the FMU itself, whereas replacing a parameter set is a normal operation.
+An FMU creator can deviate from the defaults in both directions, for example `strict="true"` for the model source.
+
+An importer is not required to check checksums.
+
+==== Tree Digest [[tree-digest]]
+
+The tree digest condenses the names and the content of all files below a directory into one digest, in the way the Git version control system identifies a directory tree.
+It is defined recursively, with stem:[H] being the algorithm given by `checksumType`:
+
+. The entries of a directory are the files and subdirectories it contains directly.
+The following are not entries: a subdirectory that contains no file at any depth, and the layered standard manifest file that contains the checksum.
+. A directory that contains a symbolic link or another special file has no tree digest.
+. Each entry is encoded as the octet sequence `kind SP name NUL digest`, where
+`kind` is the ASCII string `file` or `dir`,
+`SP` is the octet 0x20,
+`name` is the name of the entry without any path, in Unicode Normalization Form C, encoded in UTF-8,
+`NUL` is the octet 0x00, and
+`digest` is the binary (not hex-encoded) digest of the entry: for a file stem:[H] of the octets of the file as stored, for a subdirectory its tree digest.
+. The tree digest of the directory is stem:[H] of the concatenation of the encodings of all entries, sorted in ascending order by the octets of `name`, compared as unsigned values.
+The tree digest of a directory without any entry is stem:[H] of the empty octet sequence.
+
+NOTE: Files inside a directory are always taken as stored, without canonicalization.
+The digest of a subdirectory can be calculated and compared independently, which allows a tool to identify unchanged parts of a large tree, for example a Modelica library.
+The construction follows Git, but the values differ from Git object identifiers, because Git prefixes every object with a header, records file modes, and commonly uses SHA-1.
+
+==== Signatures [[signatures]]
+
+A `<Signature>` element of the root element contains or references one digital signature.
+Any number of `<Signature>` elements can be present; they are independent of each other.
+
+.Signature Attributes.
+[[table-schema-fmi-ls-ref-signature-attributes]]
+[cols="1,2"]
+|====
+|Attribute |Description
+
+|`id`
+|File-wide unique identifier of the element. It is needed if another signature covers this signature.
+
+|`role`
+|`authenticity` if the signature just conveys that the signed information is authentic, `suitability` if the signer additionally claims that the signed content is suitable for certain purposes, for example a release approval.
+The meaning is the same as in <<SSP20>>.
+
+|`type`
+|MIME type of the signature. An XML Signature, including XAdES, has the type `application/xml`.
+
+|`source`
+|URI of a signature that is stored in a separate file, resolved like the `source` attribute of `<Related>`.
+If the attribute is missing, the signature MUST be given inline as the only child element of a `<Content>` child element, which MUST NOT be present otherwise.
+
+|`description`
+|Brief description that is suitable for display to users.
+|====
+
+This layered standard specifies inline signatures of the type `application/xml` as follows.
+Signatures of other types or in separate files are permitted, but neither their format nor what they sign is specified here.
+
+. The `<Content>` element contains exactly one `ds:Signature` element according to <<XMLDSIG>>.
+It SHOULD conform to the XAdES baseline signature level B-B of <<XADES>>, so that the signing time, the signing certificate and optionally the role claimed by the signer are part of the signed information.
+. Every `ds:Reference` in `ds:SignedInfo` MUST be a same-document reference of the form `#id`.
+At least one of them MUST refer to the `id` of a `<Core>`, `<Related>` or `<Signature>` element of the same manifest file; the elements referred to in this way are the elements _covered_ by the signature.
+Further references to parts of the `ds:Signature` element itself, as required by XAdES, are permitted.
+A signature MUST NOT cover the `<Signature>` element that contains it.
+. The only transform of a reference to a covered element MUST be Exclusive XML Canonicalization <<EXCC14N>>, without comments.
++
+NOTE: With this canonicalization the signature does not depend on namespace declarations that other tools add to or remove from the root element later.
+. A covered `<Core>` or `<Related>` element MUST carry a checksum.
++
+NOTE: The signature is calculated over the covered element, i.e. its attributes and child elements, not directly over the file.
+The `checksum` attribute links the two: the signature vouches for the statement "the resource `source` has the digest `checksum`", together with the role, labels and annotations given for it.
+. SHA-1 and MD5 MUST NOT be used as digest algorithm or as part of the signature algorithm.
+. The certificate of the signer SHOULD be included in `ds:KeyInfo`.
+
+A signature is _valid_ if its core validation according to <<XMLDSIG>> succeeds against a key that the verifier trusts.
+Which keys are trusted is the decision of the verifier.
+The validity of a signature and the result of the checksum comparison are two separate facts: if a file was changed and the manifest was not, the signature is still valid and the checksum of the covered element does not match.
+
+The scope of a signature has the following consequences, which are intended:
+
+* Adding a `<Core>`, `<Related>` or `<Signature>` element, or changing an element that is not covered, does not affect existing signatures.
+An FMU can therefore collect signatures of different parties for different parts, at different times.
+* Changing or removing a covered element, including an update of its `checksum` after the file was changed, invalidates exactly the signatures that cover it.
+* A signature that covers another `<Signature>` element (counter-signature) approves that signature and thereby what it covers.
+It becomes invalid if the covered signature is removed.
+
+A tool that verifies signatures SHOULD report, for each `<Core>` and `<Related>` element, the valid signatures that cover it, and SHOULD make visible which elements are not covered by any valid signature.
+
+NOTE: White space inside a covered element is part of the signed information.
+A covered element must therefore not be reformatted after signing.
+White space between the child elements of the root element is not signed.
+
+NOTE: The `id` attributes are of type `xs:ID`.
+Signature tools that do not use the schema have to be told that `id` is the identifier attribute of these elements.
+
+An abbreviated example, with two entries, one signature that covers them and a counter-signature:
+
+[source, xml]
+----
+<fmiReferences ...>
+  <Core id="core-bin" source="../../binaries/"
+        checksumType="SHA-256" checksum="6f1c...e2"/>
+  <Related id="rel-base" source="baseline-params.ssv" role="parameter"
+           type="application/x-ssp-parameter-set"
+           checksumType="SHA-256" checksumCanonicalization="xml-c14n11" checksum="91ab...07"/>
+  <Signature id="sig-developer" role="authenticity" type="application/xml">
+    <Content>
+      <ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+        <ds:SignedInfo>
+          ...
+          <ds:Reference URI="#core-bin">...</ds:Reference>
+          <ds:Reference URI="#rel-base">...</ds:Reference>
+          ...
+        </ds:SignedInfo>
+        ...
+      </ds:Signature>
+    </Content>
+  </Signature>
+  <Signature id="sig-release" role="suitability" type="application/xml">
+    <Content>
+      <ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+        <ds:SignedInfo>
+          ...
+          <ds:Reference URI="#sig-developer">...</ds:Reference>
+          ...
+        </ds:SignedInfo>
+        ...
+      </ds:Signature>
+    </Content>
+  </Signature>
+</fmiReferences>
+----
+
+A complete example of an unpacked FMU with checksums, tree digests and three signatures is given in the directory {repo-url}/tree/main/docs/examples/signed-fmu[`docs/examples/signed-fmu`] of the repository.
+
+==== Changing a Signed FMU
+
+_This section is non-normative._
+
+When a file of a signed FMU is changed deliberately, the following steps keep the manifest consistent:
+
+. Change the file.
+. Update the `checksum` attribute of the element that describes it, and of every element that describes a directory containing it.
+. Remove the signatures that cover the updated elements, and the counter-signatures that cover the removed signatures.
+They cannot become valid again.
+. Sign the updated elements with a new `<Signature>` element.
+Signatures over unchanged elements stay in place and stay valid.
+
+Signing the binaries of an FMU with platform mechanisms, for example Authenticode on Windows, changes the binary files.
+It has to be done before the checksums are calculated.
+
+==== Recommendations on Trust [[trust-recommendations]]
+
+_This section is non-normative._
+
+* Use X.509 certificates that are issued to the signing person or system by a certificate authority which the receiving parties already trust, typically the public key infrastructure of the organization or a commercial certificate authority.
+Self-signed certificates are suitable for tests only: they show that the content was not changed after signing, not who signed it.
+* A verifier should be configured explicitly with the certificate authorities or signer certificates it trusts.
+The certificate inside a signature identifies the claimed signer; it is not a trust anchor.
+* Agree between the exchanging parties which signatures are expected, for example which roles have to sign which entries, and check this with a profile of the checking tool.
+* A signature can only be verified as long as its certificate and algorithms are trusted.
+If signatures have to remain verifiable after the certificate has expired, add a trusted timestamp according to <<RFC3161>> (XAdES level B-T), and for archiving over decades renew it with archive timestamps (XAdES level B-LTA).
+These are unsigned properties of the `ds:Signature` element, so adding them does not invalidate the signature.
+* Keep the private keys outside the FMU and outside version control.
+
+==== Reference Checker
+
+_This section is non-normative._
+
+The repository contains the Python tool {repo-url}/tree/main/tools[`tools/fmi_ls_ref_integrity.py`], which implements the rules of this section and is used to check the examples.
+For an unpacked FMU with the manifest file `extra/org.fmi-standard.fmi-ls-ref/fmi-ls-manifest.xml`:
+
+[source, shell]
+----
+# print the digest of a file, an XML file in canonical form, or a directory
+python tools/fmi_ls_ref_integrity.py digest binaries/ --type SHA-256
+python tools/fmi_ls_ref_integrity.py digest modelDescription.xml --canonicalization xml-c14n11
+
+# fill in or refresh all checksum attributes of entries that have a checksumType
+python tools/fmi_ls_ref_integrity.py update fmi-ls-manifest.xml
+
+# sign the entries with the given ids
+python tools/fmi_ls_ref_integrity.py sign fmi-ls-manifest.xml --key signer.key.pem --cert signer.cert.pem \
+    --signature-id sig-developer --ids core-md core-bin rel-model --claimed-role "model developer"
+
+# validate the manifest, compare all checksums, verify all signatures
+python tools/fmi_ls_ref_integrity.py check fmi-ls-manifest.xml --ca-file trusted-cas.pem
+----
+
+==== Open Points
+
+_This section is non-normative and will be removed before a release._
+
+* Tree digests take files as stored. For text files in version control systems that convert line endings, for example Modelica libraries, a text canonicalization might be needed.
+* Whether directories of version control systems (e.g. `.git`) are to be left out of a tree digest.
+* Whether signatures that became invalid should be kept as a history, instead of being removed.
+* Whether the model description should be able to declare that the FMU carries integrity information.
+* The name of the schema file and of the layered standard, in view of a common manifest for FMI, SSP and Modelica (MA-HS-MANIFEST).
 
 === Structure of the FMU Archive
 
@@ -325,6 +640,13 @@ For files with type `application/x-ma-hs-experiments`, the experiment is perform
 - [[[PW13]]] Preston-Werner, T. (2013): **Semantic Versioning 2.0.0**.  https://semver.org/spec/v2.0.0.html
 - [[[SSP20]]] System Structure and Parameterization 2.0. https://ssp-standard.org/docs/2.0/
 - [[[RFC2119]]] RFC 2119. https://tools.ietf.org/html/rfc2119
+- [[[FIPS180]]] FIPS 180-4: Secure Hash Standard (SHS). https://doi.org/10.6028/NIST.FIPS.180-4
+- [[[FIPS202]]] FIPS 202: SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions. https://doi.org/10.6028/NIST.FIPS.202
+- [[[C14N11]]] Canonical XML Version 1.1, W3C Recommendation. https://www.w3.org/TR/xml-c14n11/
+- [[[EXCC14N]]] Exclusive XML Canonicalization Version 1.0, W3C Recommendation. https://www.w3.org/TR/xml-exc-c14n/
+- [[[XMLDSIG]]] XML Signature Syntax and Processing Version 1.1, W3C Recommendation. https://www.w3.org/TR/xmldsig-core1/
+- [[[XADES]]] ETSI EN 319 132-1: XAdES digital signatures; Part 1: Building blocks and XAdES baseline signatures. https://www.etsi.org/deliver/etsi_en/319100_319199/31913201/
+- [[[RFC3161]]] RFC 3161: Internet X.509 Public Key Infrastructure Time-Stamp Protocol (TSP). https://tools.ietf.org/html/rfc3161
 - [[[LICENSE]]] FMI License text. https://raw.githubusercontent.com/modelica/fmi-standard/master/LICENSE.txt
 - [[[MA-HS-Experiments]]] Modelica Association Harmonized Specification: Experiments Format. https://github.com/modelica/ma-hs-experiments
 
