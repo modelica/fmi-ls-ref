@@ -10,6 +10,11 @@ It is now developed by the MAP-COORD project and shall be written in a way that 
 models following the Modelica, FMI and SSP standards. Note that due to this recent change, some documentation
 may be outdated. 
 
+The schema files are in [schema](schema): the manifest schema, the reusable integrity schema for
+checksums and signatures, and Schematron rules for what XML Schema cannot express.
+[tools](tools) contains a non-normative reference checker for checksums, tree digests and signatures;
+`python tools/test_fmi_ls_ref_integrity.py` checks the examples (requires `lxml` and `signxml`).
+
 This is currently not normative, nor is this document to be considered
 officially endorsed by the Modelica Association or other involved
 organisations prior to official adoption.
