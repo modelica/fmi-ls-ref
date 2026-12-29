@@ -477,9 +477,9 @@ The signatures defined here protect the covered elements, not the layered standa
 The manifest file itself carries no checksum.
 Verifying the signatures therefore does not detect:
 
-* a change of the attributes of the root element,
+* a change of the attributes or of the `<Annotations>` element of the root element,
 * a change, addition or removal of a `<Core>` or `<Related>` element that is not covered by a signature,
-* the removal of a covered element together with all signatures that cover it,
+* the removal of a covered element together with all signatures that cover it, including the removal of all signatures,
 * a file in the FMU that is not described by any element, unless it is inside a directory that is described with a tree digest.
 
 A verifier that needs to know that the manifest file is complete and unchanged has to know which signatures to expect, for example a signature of a given signer that covers all `<Core>`, `<Related>` and other `<Signature>` elements, and has to check this as part of a profile.
