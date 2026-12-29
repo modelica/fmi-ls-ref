@@ -2,6 +2,7 @@
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:fmi-ls="http://fmi-standard.org/fmi-ls-manifest" elementFormDefault="qualified" attributeFormDefault="qualified">
     <xs:import namespace="http://fmi-standard.org/fmi-ls-manifest" schemaLocation="https://raw.githubusercontent.com/modelica/fmi-standard/main/schema/fmi3LayeredStandardManifest.xsd"/>
     <xs:include schemaLocation="https://raw.githubusercontent.com/modelica/fmi-standard/main/schema/fmi3Annotation.xsd"/>
+    <xs:include schemaLocation="fmi3LayeredStandardIntegrity.xsd"/>
     <xs:annotation>
         <xs:documentation>
 Copyright(c) 2023-2025 Modelica Association Project "FMI".
@@ -38,8 +39,10 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     <xs:element name="fmiReferences">
         <xs:complexType>
             <xs:sequence>
+                <xs:element name="Core" minOccurs="0" maxOccurs="unbounded" type="TCore"/>
                 <xs:element name="Related" minOccurs="0" maxOccurs="unbounded" type="TRelated"/>
                 <xs:element ref="Annotations" minOccurs="0"/>
+                <xs:element name="Signature" minOccurs="0" maxOccurs="unbounded" type="TSignature"/>
             </xs:sequence>
             <xs:attribute ref="fmi-ls:fmi-ls-name" use="required" fixed="org.fmi-standard.fmi-ls-ref"/>
             <xs:attribute ref="fmi-ls:fmi-ls-version" use="required"/>
@@ -47,6 +50,45 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         </xs:complexType>
     </xs:element>
     
+    <xs:complexType name="TCore">
+        <xs:annotation>
+            <xs:documentation xml:lang="en">
+                Describes a file or directory of the FMU that is defined by the FMI standard
+                itself (e.g. modelDescription.xml, binaries/), as opposed to the additional
+                related files described by Related elements.
+            </xs:documentation>
+        </xs:annotation>
+        <xs:attribute name="source" type="xs:anyURI" use="required">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    This attribute indicates the file or directory as a relative URI
+                    (cf. RFC 3986), resolved against the URI of the fmiReference file.
+                    A directory is indicated by a trailing slash.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="description" type="xs:string"/>
+        <xs:attribute name="id" type="xs:ID" use="optional">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    File-wide unique id of this element, which allows a signature to cover
+                    this element.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attributeGroup ref="AChecksum"/>
+        <xs:attribute name="strict" type="xs:boolean" default="true">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    This attribute specifies how a mismatch between the checksum attribute
+                    and the referenced resource is to be treated: if true, the mismatch is an
+                    error; if false, the resource is expected to change over the life cycle
+                    and the mismatch is only reported. The default for core files is true.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+    </xs:complexType>
+
     <xs:complexType name="TRelated">
         <xs:sequence>
             <xs:element name="Label" minOccurs="0" maxOccurs="unbounded" type="TLabel"/>
@@ -82,6 +124,25 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             </xs:simpleType>
         </xs:attribute>
         <xs:attribute name="description" type="xs:string"/>
+        <xs:attribute name="id" type="xs:ID" use="optional">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    File-wide unique id of this element, which allows a signature to cover
+                    this element.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attributeGroup ref="AChecksum"/>
+        <xs:attribute name="strict" type="xs:boolean" default="false">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    This attribute specifies how a mismatch between the checksum attribute
+                    and the referenced resource is to be treated: if true, the mismatch is an
+                    error; if false, the resource is expected to change over the life cycle
+                    and the mismatch is only reported. The default for related files is false.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
     </xs:complexType>
 
     <xs:complexType name="TLabel">

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fmiModelDescription fmiVersion="3.0" modelName="Example" instantiationToken="{8c4e810f-3df3-4a00-8276-176fa3c9f000}">
+  <CoSimulation modelIdentifier="Example"/>
+  <ModelVariables>
+    <Float64 name="time" valueReference="0" causality="independent" variability="continuous"/>
+    <Float64 name="gain" valueReference="1" causality="parameter" variability="fixed" start="1.0"/>
+  </ModelVariables>
+  <ModelStructure/>
+</fmiModelDescription>

@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" attributeFormDefault="unqualified">
+    <xs:annotation>
+        <xs:documentation>
+Copyright(c) 2023-2025 Modelica Association Project "FMI".
+             All rights reserved.
+
+This file is licensed by the copyright holders under the 2-Clause BSD License
+(https://opensource.org/licenses/BSD-2-Clause):
+
+----------------------------------------------------------------------------
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+- Redistributions of source code must retain the above copyright notice,
+ this list of conditions and the following disclaimer.
+
+- Redistributions in binary form must reproduce the above copyright notice,
+ this list of conditions and the following disclaimer in the documentation
+ and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS;
+OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+----------------------------------------------------------------------------
+        </xs:documentation>
+    </xs:annotation>
+    <xs:annotation>
+        <xs:documentation xml:lang="en">
+            Integrity definitions: checksums and digital signatures.
+
+            This schema document deliberately has no target namespace. It is meant to be
+            pulled into other schemas with xs:include, so that its components take on the
+            namespace of the including schema ("chameleon include"). It does not depend on
+            any other FMI schema, so it can be reused by other Modelica Association
+            specifications as is.
+        </xs:documentation>
+    </xs:annotation>
+
+    <xs:simpleType name="TChecksum">
+        <xs:annotation>
+            <xs:documentation xml:lang="en">
+                Hex-encoded digest value. The length is restricted to the digest lengths of
+                the algorithms of TChecksumType: 256 bit (64 hex digits), 384 bit (96 hex
+                digits) or 512 bit (128 hex digits). Upper and lower case hex digits are
+                equivalent.
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:hexBinary">
+            <xs:pattern value="[0-9a-fA-F]{64}|[0-9a-fA-F]{96}|[0-9a-fA-F]{128}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="TChecksumType">
+        <xs:annotation>
+            <xs:documentation xml:lang="en">
+                Digest algorithm: SHA3-256, SHA3-384, SHA3-512 as specified in FIPS 202, or
+                SHA-256, SHA-384, SHA-512 as specified in FIPS 180-4.
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="SHA3-256"/>
+            <xs:enumeration value="SHA3-384"/>
+            <xs:enumeration value="SHA3-512"/>
+            <xs:enumeration value="SHA-256"/>
+            <xs:enumeration value="SHA-384"/>
+            <xs:enumeration value="SHA-512"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="TChecksumCanonicalization">
+        <xs:annotation>
+            <xs:documentation xml:lang="en">
+                Canonicalization applied to the content of a file before its digest is
+                calculated: none (the digest is calculated over the octets of the file as
+                stored) or xml-c14n11 (the file is an XML document and the digest is
+                calculated over its Canonical XML 1.1 form, comments omitted).
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="none"/>
+            <xs:enumeration value="xml-c14n11"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:attributeGroup name="AChecksum">
+        <xs:attribute name="checksum" type="TChecksum" use="optional">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    This optional attribute provides the hex-encoded digest of the resource
+                    referenced by the enclosing element. For a file it is the digest of the
+                    content of the file; for a directory it is the tree digest defined in the
+                    specification. The digest is calculated using the algorithm indicated by
+                    the checksumType attribute, which MUST be present whenever this attribute
+                    is present.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="checksumType" type="TChecksumType" use="optional">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    This attribute gives the algorithm for the calculation of the checksum
+                    attribute. It has no default value: it MUST be present if and only if the
+                    checksum attribute is present.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="checksumCanonicalization" type="TChecksumCanonicalization" use="optional">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    This optional attribute gives the canonicalization that is applied to the
+                    content of the referenced file before the digest is calculated. If it is
+                    missing, no canonicalization is applied. It MUST NOT be present without
+                    the checksum attribute, and it MUST NOT be xml-c14n11 for a directory.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+    </xs:attributeGroup>
+
+    <xs:complexType name="TSignature">
+        <xs:annotation>
+            <xs:documentation xml:lang="en">
+                Digital signature information. The signature is either given inline as the
+                single child element of the Content element, or it is stored in a separate
+                resource referenced by the source attribute. Exactly one of the two MUST be
+                used. The attributes role, type and source have the same meaning as in the
+                SignatureType of the SSP standard.
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="Content" minOccurs="0">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:any namespace="##other" processContents="lax"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+        </xs:sequence>
+        <xs:attribute name="id" type="xs:ID" use="optional">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    File-wide unique id of this element, which allows another signature to
+                    cover this signature (counter-signature).
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="role" use="required">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    This attribute specifies whether the signature is intended to just convey
+                    the authenticity of the signed information, or whether a claim for the
+                    suitability of the information for certain purposes is made.
+                </xs:documentation>
+            </xs:annotation>
+            <xs:simpleType>
+                <xs:restriction base="xs:string">
+                    <xs:enumeration value="authenticity"/>
+                    <xs:enumeration value="suitability"/>
+                </xs:restriction>
+            </xs:simpleType>
+        </xs:attribute>
+        <xs:attribute name="type" type="xs:string" use="required">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    This attribute specifies the MIME type of the signature. XML Signatures,
+                    including XAdES signatures, use application/xml.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="source" type="xs:anyURI" use="optional">
+            <xs:annotation>
+                <xs:documentation xml:lang="en">
+                    This attribute indicates the source of the signature as a URI (cf. RFC
+                    3986), if the signature is not given inline. Relative URIs are resolved
+                    against the URI of the file containing this element.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="description" type="xs:string" use="optional"/>
+    </xs:complexType>
+</xs:schema>
