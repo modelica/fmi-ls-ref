@@ -226,8 +226,10 @@ Only the following sub-roles are defined: `smoke-test`, `validation`, and `uncer
 | Configuration file, e.g., a configuration file that describes the configuration of a simulation environment or other related software system.
 
 |`signature`
-| Signature file, e.g., a digital signature file that can be used to verify the authenticity of the FMU, related files, or any part thereof. Note that this layered standard does not mandate any specific signature format or method for such files, nor what exactly is signed.
-Signatures over the entries of the layered standard manifest file itself are not related files; they are given in `<Signature>` elements, see <<signatures>>.
+| Signature file in a format that is not specified by this layered standard, e.g., a detached digital signature over the whole FMU or over individual files that was created by another tool or process.
+This layered standard defines neither the format of such a file nor what it signs.
+The signatures that are defined by this layered standard are not related files: they cover the `<Core>` and `<Related>` elements of the layered standard manifest file, and through their checksums the files themselves, and are given in `<Signature>` elements, see <<signatures>>.
+A `<Signature>` element can also reference a signature file via its `source` attribute; such a file does not need an additional `<Related>` element.
 
 |`serialized-state`
 | Serialized state file, e.g., a file that contains a serialized state of the FMU, suitable for restoring the FMU to this state using the FMI functions for state serialization and deserialization and state setting.
